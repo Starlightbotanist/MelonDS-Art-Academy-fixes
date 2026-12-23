@@ -1,0 +1,64 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 1844d75..3c6b012 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -50,6 +50,7 @@ android {
+     }
+     buildTypes {
+         getByName("release") {
++            applicationIdSuffix = ".artfix"
+             isMinifyEnabled = true
+             isShrinkResources = true
+             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 9791a32..ce290f9 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -31,7 +31,7 @@
+         android:name=".MelonDSApplication"
+         android:allowBackup="true"
+         android:icon="@mipmap/ic_launcher"
+-        android:label="@string/app_name"
++        android:label="melonDS Art Academy"
+         android:networkSecurityConfig="@xml/network_security_config"
+         android:supportsRtl="true"
+         android:appCategory="game"
+diff --git a/melonDS-android-lib/src/NDSCart.cpp b/melonDS-android-lib/src/NDSCart.cpp
+index bfc07f9..246eaf8 100644
+--- a/melonDS-android-lib/src/NDSCart.cpp
++++ b/melonDS-android-lib/src/NDSCart.cpp
+@@ -409,6 +409,7 @@ CartRetail::CartRetail(std::unique_ptr<u8[]>&& rom, u32 len, u32 chipid, bool ba
+         8192*1024, 16384*1024, 65536*1024
+     };
+     SRAMLength = sramlengths[savememtype];
++    if (ROMParams.GameCode == 0x45414156) SRAMLength = 8192*1024; // Art Academy (USA)
+ 
+     if (SRAMLength)
+     { // If this cart should have any save data...
+@@ -725,7 +726,7 @@ u8 CartRetail::SRAMWrite_FLASH(u8 val, u32 pos, bool last)
+             if (SRAMStatus & (1<<1))
+             {
+                 // CHECKME: should it be &=~val ??
+-                SRAM[SRAMAddr & (SRAMLength-1)] = 0;
++                SRAM[SRAMAddr & (SRAMLength-1)] &= val;
+             }
+             SRAMAddr++;
+         }
+@@ -810,7 +811,7 @@ u8 CartRetail::SRAMWrite_FLASH(u8 val, u32 pos, bool last)
+         {
+             for (u32 i = 0; i < 0x10000; i++)
+             {
+-                SRAM[SRAMAddr & (SRAMLength-1)] = 0;
++                SRAM[SRAMAddr & (SRAMLength-1)] = 0xFF;
+                 SRAMAddr++;
+             }
+         }
+@@ -834,7 +835,7 @@ u8 CartRetail::SRAMWrite_FLASH(u8 val, u32 pos, bool last)
+         {
+             for (u32 i = 0; i < 0x100; i++)
+             {
+-                SRAM[SRAMAddr & (SRAMLength-1)] = 0;
++                SRAM[SRAMAddr & (SRAMLength-1)] = 0xFF;
+                 SRAMAddr++;
+             }
+         }

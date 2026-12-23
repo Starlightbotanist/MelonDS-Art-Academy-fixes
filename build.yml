@@ -1,0 +1,36 @@
+name: Build Art Academy APK
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: rafaelvcaetano/melonDS-android
+          ref: 909647ba95ce903797e0112fedae570732bfd9cc
+          submodules: recursive
+          path: src
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: zulu
+      - uses: android-actions/setup-android@v4
+      - name: Patch and build
+        working-directory: src
+        run: |
+          git apply "$GITHUB_WORKSPACE/melonds-android-art-academy.patch"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/my.jks" -alias mykey -keyalg RSA -validity 10000 -storepass artacademy -keypass artacademy -dname "CN=artfix"
+          {
+            echo "MELONDS_KEYSTORE=$RUNNER_TEMP/my.jks"
+            echo "MELONDS_KEYSTORE_PASSWORD=artacademy"
+            echo "MELONDS_KEY_ALIAS=mykey"
+            echo "MELONDS_KEY_PASSWORD=artacademy"
+          } >> local.properties
+          chmod +x gradlew
+          ./gradlew :app:assembleGitHubProdRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: melonDS-art-academy
+          path: src/app/build/outputs/apk/**/*.apk
