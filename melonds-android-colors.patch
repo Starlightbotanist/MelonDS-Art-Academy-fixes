@@ -24,10 +24,49 @@ index 9791a32..a5cb9c2 100644
          android:supportsRtl="true"
          android:appCategory="game"
 diff --git a/app/src/main/cpp/MelonInstance.cpp b/app/src/main/cpp/MelonInstance.cpp
-index 7bad095..70fe9a5 100644
+index 7bad095..9984e1b 100644
 --- a/app/src/main/cpp/MelonInstance.cpp
 +++ b/app/src/main/cpp/MelonInstance.cpp
-@@ -134,11 +134,21 @@ bool MelonInstance::loadRom(std::string romPath, std::string sramPath)
+@@ -1,4 +1,7 @@
++#include <cctype>
+ #include <ctime>
++#include <string>
++#include <strings.h>
+ #include <chrono>
+ #include <EGL/egl.h>
+ #include <EGL/eglext.h>
+@@ -29,6 +32,30 @@ namespace MelonDSAndroid
+ const int kRewindBufferSize = 1024 * 1024 * 20; // Use 20MB per savestate
+ const int kRewindScreenshotSize = 256 * 384 * 4;
+ 
++// File name of the ROM from a path or content URI. Homebrew needs it: melonDS copies
++// the ROM to the SD card under this name and passes it to the program as argv[0].
++static std::string romFileNameFromPath(const std::string& path)
++{
++    std::string decoded;
++    for (size_t i = 0; i < path.size(); i++)
++    {
++        if (path[i] == '%' && i + 2 < path.size() && std::isxdigit((unsigned char) path[i + 1]) && std::isxdigit((unsigned char) path[i + 2]))
++        {
++            decoded += (char) std::stoi(path.substr(i + 1, 2), nullptr, 16);
++            i += 2;
++        }
++        else
++            decoded += path[i];
++    }
++
++    std::string name = decoded.substr(decoded.find_last_of("/:") + 1);
++    if (name.empty())
++        name = "boot";
++    if (name.size() < 4 || strcasecmp(name.c_str() + name.size() - 4, ".nds") != 0)
++        name += ".nds";
++    return name;
++}
++
+ MelonInstance::MelonInstance(int instanceId, std::shared_ptr<EmulatorConfiguration> configuration, std::unique_ptr<melonDS::NDSArgs> args, std::shared_ptr<Net> net, std::unique_ptr<ScreenshotRenderer> screenshotRenderer, int consoleType) :
+     instanceId(instanceId),
+     currentConfiguration(configuration),
+@@ -134,11 +161,21 @@ bool MelonInstance::loadRom(std::string romPath, std::string sramPath)
      FileRead(sramData.get(), sramFileLength, 1, sramFile);
      CloseFile(sramFile);
  
@@ -50,3 +89,45 @@ index 7bad095..70fe9a5 100644
          .SRAM = std::move(sramData),
          .SRAMLength = sramFileLength,
      };
+@@ -150,6 +187,7 @@ bool MelonInstance::loadRom(std::string romPath, std::string sramPath)
+     }
+ 
+     nds->SetNDSCart(std::move(cart));
++    ndsRomName = romFileNameFromPath(romPath);
+     ndsSave = std::make_unique<SaveManager>(sramPath);
+ 
+     return true;
+@@ -258,9 +296,7 @@ void MelonInstance::start()
+     }
+     else if (!currentConfiguration->showBootScreen || nds->NeedsDirectBoot())
+     {
+-        // This seems to be unused, but it's required
+-        std::string romName;
+-        nds->SetupDirectBoot(romName);
++        nds->SetupDirectBoot(ndsRomName);
+     }
+     nds->Start();
+ 
+@@ -278,9 +314,7 @@ void MelonInstance::reset()
+     {
+         if (!currentConfiguration->showBootScreen || nds->NeedsDirectBoot())
+         {
+-            // This seems to be unused, but it's required
+-            std::string romName;
+-            nds->SetupDirectBoot(romName);
++            nds->SetupDirectBoot(ndsRomName);
+         }
+     }
+ 
+diff --git a/app/src/main/cpp/MelonInstance.h b/app/src/main/cpp/MelonInstance.h
+index ffca758..7282adc 100644
+--- a/app/src/main/cpp/MelonInstance.h
++++ b/app/src/main/cpp/MelonInstance.h
+@@ -75,6 +75,7 @@ public:
+     std::vector<RetroAchievements::RARuntimeAchievement> getRuntimeAchievements();
+ 
+ private:
++    std::string ndsRomName;
+     void updateRenderer();
+     void setBatteryLevels();
+     void setDateTime();
