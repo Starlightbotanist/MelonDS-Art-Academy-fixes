@@ -1,4 +1,4 @@
-name: Build Art Academy APK
+name: Build Colors APK
 on:
   workflow_dispatch:
 jobs:
@@ -20,7 +20,7 @@ jobs:
       - name: Patch and build
         working-directory: src
         run: |
-          git apply "$GITHUB_WORKSPACE/melonds-android-art-academy.patch"
+          git apply "$GITHUB_WORKSPACE/melonds-android-colors.patch"
           keytool -genkeypair -keystore "$RUNNER_TEMP/my.jks" -alias mykey -keyalg RSA -validity 10000 -storepass artacademy -keypass artacademy -dname "CN=artfix"
           {
             echo "MELONDS_KEYSTORE=$RUNNER_TEMP/my.jks"
@@ -32,5 +32,5 @@ jobs:
           ./gradlew :app:assembleGitHubProdRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: melonDS-art-academy
+          name: melonDS-colors
           path: src/app/build/outputs/apk/**/*.apk
